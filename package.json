@@ -11,6 +11,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.77",
     "@ai-sdk/openai": "^3.0.63",
+    "@ai-sdk/react": "^3.0.184",
     "@base-ui/react": "^1.4.1",
     "ai": "^6.0.182",
     "class-variance-authority": "^0.7.1",
