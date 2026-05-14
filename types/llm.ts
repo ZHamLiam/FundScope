@@ -1,3 +1,6 @@
+import type { MarketIndex } from './market';
+import type { Sector } from './sector';
+
 export type LLMModel = 'gpt-4o' | 'claude-sonnet-4-6' | 'claude-opus-4-7';
 
 export interface AnalyzeRequest {
@@ -7,11 +10,9 @@ export interface AnalyzeRequest {
 }
 
 export interface AnalyzeContext {
-  sector: {
-    name: string;
-    changePercent: number;
+  sector: Pick<Sector, 'name' | 'changePercent'> & {
     funds: { name: string; changePercent: number }[];
   };
   news: { title: string; source: string; url: string }[];
-  marketIndices: { name: string; changePercent: number }[];
+  marketIndices: Pick<MarketIndex, 'name' | 'changePercent'>[];
 }

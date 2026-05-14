@@ -1,3 +1,5 @@
+import type { HistoricalDataPoint } from './market';
+
 export interface FundDetail {
   code: string;
   name: string;
@@ -22,7 +24,4 @@ export interface Holding {
   percentage: number;
 }
 
-export interface NavPoint {
-  date: string;
-  value: number;
-}
+export interface NavPoint extends HistoricalDataPoint {}
