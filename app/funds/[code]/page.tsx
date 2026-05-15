@@ -39,8 +39,7 @@ export default async function FundDetailPage({
         <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
           <span>代码: {fund.code}</span>
           <span>经理: {fund.fundManager}</span>
-          <span>公司: {fund.company}</span>
-          <span>成立: {fund.establishedDate}</span>
+          <span>成立: {fund.setupDate}</span>
         </div>
         <div className="flex items-baseline gap-3 mt-4">
           <span className="text-3xl font-bold tabular-nums">{fund.nav.toFixed(4)}</span>
@@ -61,7 +60,7 @@ export default async function FundDetailPage({
         </div>
       </div>
 
-      <HoldingsTable holdings={fund.topHoldings} />
+      <HoldingsTable holdings={fund.holdings} />
     </div>
   );
 }

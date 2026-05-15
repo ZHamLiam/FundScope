@@ -1,22 +1,28 @@
+import Link from 'next/link';
 import { IndexCard } from '@/components/market/index-card';
 import { IndexChart } from '@/components/charts/index-chart';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { MarketIndex } from '@/types';
+import { fetchSectors } from '@/lib/data/sectors';
+import { fetchIndices } from '@/lib/data';
+import type { MarketIndex, Sector } from '@/types';
 
 async function getIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
-  const res = await fetch(`${baseUrl}/api/market/index?region=${region}`, { cache: 'no-store' });
-  if (!res.ok) return [];
-  return res.json();
+  try {
+    return await fetchIndices(region);
+  } catch (error) {
+    console.warn(`Failed to fetch ${region} indices:`, (error as Error).message);
+    return [];
+  }
 }
 
 const CHART_COLORS = ['#ef4444', '#f97316', '#3b82f6', '#8b5cf6'];
 
 export default async function HomePage() {
-  const [cnIndices, usIndices] = await Promise.all([
+  const [cnIndices, usIndices, sectors] = await Promise.all([
     getIndices('cn'),
     getIndices('us'),
+    fetchSectors(),
   ]);
 
   const cnFailed = cnIndices.length === 0;
@@ -56,8 +62,6 @@ export default async function HomePage() {
     ? '未开盘' : cnFailed ? '模拟' : '实时';
   const usStatus = usData[0]?.change === 0 && usData[0]?.changePercent === 0
     ? '已收盘' : usFailed ? '模拟' : '实时';
-
-  const hotSectors = ['半导体', '新能源', '人工智能', '消费电子', '医药'];
 
   return (
     <div className="space-y-8">
@@ -114,10 +118,18 @@ export default async function HomePage() {
         <Card>
           <CardHeader><CardTitle>🔥 热门板块</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {hotSectors.map((s) => (
-              <Badge key={s} variant="secondary" className="text-sm px-3 py-1 cursor-pointer hover:bg-primary/20">
-                {s}
-              </Badge>
+            {sectors.map((s) => (
+              <Link key={s.id} href="/sectors">
+                <Badge
+                  variant="secondary"
+                  className="text-sm px-3 py-1 cursor-pointer hover:bg-primary/20"
+                >
+                  {s.name}
+                  <span className={`ml-1 ${s.changePercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {s.changePercent >= 0 ? '+' : ''}{s.changePercent.toFixed(2)}%
+                  </span>
+                </Badge>
+              </Link>
             ))}
           </CardContent>
         </Card>

@@ -2,11 +2,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { FundDetail } from '@/types';
 
 export function FundMetrics({ fund }: { fund: FundDetail }) {
+  const m = fund.metrics;
   const metrics = [
-    { label: '夏普比率', value: fund.sharpeRatio.toFixed(2), hint: '越高越好' },
-    { label: '最大回撤', value: `${fund.maxDrawdown.toFixed(1)}%`, hint: '越小越好', warn: fund.maxDrawdown < -30 },
-    { label: '年化波动率', value: `${fund.volatility.toFixed(1)}%` },
-    { label: '成立以来收益', value: `${fund.totalReturn > 0 ? '+' : ''}${fund.totalReturn.toFixed(1)}%` },
+    { label: '夏普比率', value: m.sharpeRatio.toFixed(2), hint: '越高越好' },
+    { label: '最大回撤', value: `${m.maxDrawdown.toFixed(1)}%`, hint: '越小越好', warn: m.maxDrawdown < -30 },
+    { label: '年化波动率', value: `${m.volatility.toFixed(1)}%` },
+    { label: '年化收益', value: `${m.annualReturn >= 0 ? '+' : ''}${m.annualReturn.toFixed(1)}%` },
   ];
 
   return (

@@ -5,23 +5,27 @@ export interface FundDetail {
   name: string;
   type: string;
   nav: number;
-  accNav: number;
+  changePercent: number;
+  accumulatedNav: number;
   totalAssets: number;
-  establishedDate: string;
+  setupDate: string;
   fundManager: string;
-  company: string;
-  sharpeRatio: number;
-  maxDrawdown: number;
-  volatility: number;
-  totalReturn: number;
-  topHoldings: Holding[];
+  holdings: Holding[];
+  metrics: FundMetrics;
   navHistory: NavPoint[];
 }
 
+export interface FundMetrics {
+  annualReturn: number;
+  sharpeRatio: number;
+  maxDrawdown: number;
+  volatility: number;
+}
+
 export interface Holding {
-  stockName: string;
-  stockCode: string;
-  percentage: number;
+  name: string;
+  code: string;
+  percent: number;
 }
 
 export interface NavPoint extends HistoricalDataPoint {}

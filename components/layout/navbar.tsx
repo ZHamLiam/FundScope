@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ThemeToggle } from './theme-toggle';
+import { LLMSettingsButton } from './llm-settings-button';
 import { cn } from '@/lib/utils';
 
 const navLinkClass = cn(
@@ -24,7 +25,10 @@ export function Navbar() {
             </Link>
           </nav>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <LLMSettingsButton />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   try {
     const data = await cache.getOrFetch(
       `market-index-${region}`,
-      300,
+      60,
       () => fetchIndices(region)
     );
     return NextResponse.json(data);

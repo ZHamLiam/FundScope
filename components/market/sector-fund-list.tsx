@@ -4,7 +4,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SectorFund } from '@/types';
 
-export function SectorFundList({ funds, loading }: { funds: SectorFund[]; loading: boolean }) {
+interface Props {
+  funds: SectorFund[];
+  loading: boolean;
+  onSelect?: (code: string, name: string) => void;
+}
+
+export function SectorFundList({ funds, loading, onSelect }: Props) {
   if (loading) return <Skeleton className="h-[200px] w-full" />;
 
   if (funds.length === 0) {
@@ -14,7 +20,11 @@ export function SectorFundList({ funds, loading }: { funds: SectorFund[]; loadin
   return (
     <div className="space-y-2">
       {funds.map((f) => (
-        <Card key={f.code} className="hover:bg-muted/50 transition-colors cursor-pointer">
+        <Card
+          key={f.code}
+          className="hover:bg-muted/50 transition-colors cursor-pointer"
+          onClick={() => onSelect?.(f.code, f.name)}
+        >
           <CardContent className="p-4 flex justify-between items-center">
             <div>
               <div className="font-medium">{f.name}</div>

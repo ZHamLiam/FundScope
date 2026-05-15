@@ -2,9 +2,12 @@ import type { AnalyzeContext } from '@/types';
 
 export function buildAnalyzePrompt(ctx: AnalyzeContext, language: 'zh' | 'en'): string {
   const isZh = language === 'zh';
+  const today = new Date().toISOString().split('T')[0];
 
   const header = isZh
-    ? `你是一位资深金融分析师。请对「${ctx.sector.name}」板块进行全面分析。
+    ? `当前日期: ${today}
+
+你是一位资深金融分析师。请基于当前日期的最新信息，对「${ctx.sector.name}」板块进行全面分析。
 当前板块涨跌: ${ctx.sector.changePercent > 0 ? '+' : ''}${ctx.sector.changePercent}%
 
 相关基金:
@@ -16,7 +19,9 @@ ${ctx.news.map((n) => `- [${n.source}] ${n.title}`).join('\n')}
 大盘环境:
 ${ctx.marketIndices.map((m) => `- ${m.name}: ${m.changePercent > 0 ? '+' : ''}${m.changePercent}%`).join('\n')}`
 
-    : `You are a senior financial analyst. Provide a comprehensive analysis of the "${ctx.sector.name}" sector.
+    : `Current date: ${today}
+
+You are a senior financial analyst. Based on the latest information as of the current date, provide a comprehensive analysis of the "${ctx.sector.name}" sector.
 Current sector change: ${ctx.sector.changePercent > 0 ? '+' : ''}${ctx.sector.changePercent}%
 
 Related funds:

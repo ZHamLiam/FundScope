@@ -120,6 +120,17 @@ export async function fetchIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> 
   });
 }
 
+// Deterministic pseudo-random (mulberry32)
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export async function fetchHistory(
   symbol: string,
   range: string = '1y'
@@ -138,12 +149,17 @@ export async function fetchHistory(
   const base = baseMap[symbol] ?? 1000;
   const volatility = symbol.startsWith('^') ? 0.012 : 0.018;
 
+  // Deterministic seed from symbol + today's date so data is stable within a day
+  const today = new Date().toISOString().split('T')[0];
+  const seed = symbol.split('').reduce((s, c) => s + c.charCodeAt(0), 0) + parseInt(today.replace(/-/g, ''), 10);
+  const rand = mulberry32(seed);
+
   const data: HistoricalDataPoint[] = [];
   let value = base;
   for (let i = days; i >= 0; i--) {
     const date = new Date();
     date.setDate(date.getDate() - i);
-    value = value * (1 + (Math.random() - 0.48) * volatility);
+    value = value * (1 + (rand() - 0.48) * volatility);
     data.push({
       date: date.toISOString().split('T')[0],
       value: Math.round(value * 100) / 100,

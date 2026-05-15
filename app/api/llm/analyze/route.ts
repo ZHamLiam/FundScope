@@ -4,7 +4,7 @@ import type { AnalyzeRequest } from '@/types';
 
 export async function POST(request: NextRequest) {
   const body: AnalyzeRequest = await request.json();
-  const { sector, model, language } = body;
+  const { sector, model, language = 'zh', apiKey } = body;
 
   if (!sector || !model) {
     return new Response(JSON.stringify({ error: 'Sector and model are required' }), {
@@ -13,24 +13,20 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // Build context from available data
   const context = {
-    sector: {
-      name: sector,
-      changePercent: 0,
-      funds: [],
-    },
+    sector: { name: sector, changePercent: 0, funds: [] },
     news: [],
     marketIndices: [],
   };
 
   try {
-    const result = await streamAnalysis(model, context, language);
+    const result = await streamAnalysis({ model, context, language, apiKey });
     return result.toTextStreamResponse();
   } catch (error) {
-    console.error('LLM analysis error:', error);
+    const message = error instanceof Error ? error.message : 'Analysis failed';
+    console.error('LLM analysis error:', message);
     return new Response(
-      JSON.stringify({ error: 'Analysis failed. Please check your API keys.' }),
+      JSON.stringify({ error: message }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

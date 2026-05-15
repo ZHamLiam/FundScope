@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ interface Props {
   title: string;
   lines: LineConfig[];
   loading?: boolean;
+  normalized?: boolean;
 }
 
 const RANGES = [
@@ -27,19 +28,65 @@ const RANGES = [
   { label: '5年', value: 1260 },
 ];
 
-function generateData(lines: LineConfig[], days: number) {
-  return Array.from({ length: days }, (_, i) => {
+// Deterministic pseudo-random based on a seed (mulberry32)
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateData(lines: LineConfig[], days: number, normalized?: boolean) {
+  if (lines.length === 0) return [];
+
+  // Build a deterministic seed from prices so data is stable across renders
+  const seed = lines.reduce((s, l, i) => s + Math.round(l.price * 100) * (i + 1), days);
+  const rand = mulberry32(seed);
+
+  const rawData = Array.from({ length: days }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() - (days - 1 - i));
     const d = date.toISOString().split('T')[0];
-    const t = i / (days / 8);
+    const t = i / Math.max(days - 1, 1);
     const row: { date: string; [key: string]: number | string } = { date: d };
     lines.forEach((line, j) => {
-      const volatility = line.price > 10000 ? 0.008 : 0.012;
-      const value = line.price * (1 + Math.sin(t + j) * 0.02 + t * 0.0008 + (Math.random() - 0.5) * volatility);
-      row[line.dataKey] = +value.toFixed(2);
+      // Generate a deterministic walk: trend + sine wave + small noise
+      const trend = t * (rand() - 0.48) * 0.15;
+      const wave = Math.sin(t * Math.PI * 2 + j * 1.5) * 0.03;
+      const noise = (rand() - 0.5) * 0.01;
+      const value = line.price * (1 + trend + wave + noise);
+      row['_raw_' + line.dataKey] = value;
     });
     return row;
+  });
+
+  if (!normalized) {
+    return rawData.map((row) => {
+      const out: { date: string; [key: string]: number | string } = { date: row.date as string };
+      lines.forEach((line) => {
+        out[line.dataKey] = +(row['_raw_' + line.dataKey] as number).toFixed(2);
+      });
+      return out;
+    });
+  }
+
+  // Normalized: percentage change from day 0
+  const bases: Record<string, number> = {};
+  lines.forEach((line) => {
+    bases[line.dataKey] = rawData[0]?.['_raw_' + line.dataKey] as number;
+  });
+
+  return rawData.map((row) => {
+    const out: { date: string; [key: string]: number | string } = { date: row.date as string };
+    lines.forEach((line) => {
+      const base = bases[line.dataKey];
+      const raw = row['_raw_' + line.dataKey] as number;
+      out[line.dataKey] = base ? +(((raw - base) / base) * 100).toFixed(2) : 0;
+    });
+    return out;
   });
 }
 
@@ -48,20 +95,24 @@ function formatNumber(n: number): string {
   return n.toLocaleString();
 }
 
-export function IndexChart({ title, lines, loading: externalLoading }: Props) {
-  const [range, setRange] = useState(252); // default 1 year
-  const [updating, setUpdating] = useState(false);
+export function IndexChart({ title, lines, loading: externalLoading, normalized }: Props) {
+  const [range, setRange] = useState(252);
 
-  // Regenerate data when range or lines change
-  const data = useMemo(() => {
-    setUpdating(true);
-    const d = generateData(lines, range);
-    // Brief delay for smooth transition feel
-    const timer = setTimeout(() => setUpdating(false), 150);
-    return d;
-  }, [range, lines]);
+  const data = useMemo(
+    () => generateData(lines, range, normalized),
+    [range, lines, normalized],
+  );
 
-  const loading = externalLoading || updating;
+  if (!externalLoading && lines.length === 0) {
+    return (
+      <Card>
+        <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">暂无数据</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -81,31 +132,40 @@ export function IndexChart({ title, lines, loading: externalLoading }: Props) {
         </div>
       </CardHeader>
       <CardContent>
-        {loading && data.length === 0 ? (
+        {externalLoading ? (
           <Skeleton className="h-[300px] w-full" />
         ) : (
-          <div className={updating ? 'opacity-60 transition-opacity' : ''}>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="date" className="text-xs" tickFormatter={(d: string) => d.slice(5)} />
-                <YAxis className="text-xs" tickFormatter={formatNumber} width={60} domain={['auto', 'auto']} />
-                <Tooltip formatter={(value: unknown) => [(value as number).toFixed(2)]} />
-                <Legend />
-                {lines.map((line) => (
-                  <Line
-                    key={line.dataKey}
-                    type="monotone"
-                    dataKey={line.dataKey}
-                    stroke={line.stroke}
-                    name={line.name}
-                    dot={false}
-                    strokeWidth={2}
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={data}>
+              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <XAxis dataKey="date" className="text-xs" tickFormatter={(d: string) => d.slice(5)} />
+              <YAxis
+                className="text-xs"
+                tickFormatter={normalized ? (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}%` : formatNumber}
+                width={normalized ? 70 : 60}
+                domain={['auto', 'auto']}
+              />
+              <Tooltip
+                formatter={(value: unknown) =>
+                  normalized
+                    ? [`${(value as number) >= 0 ? '+' : ''}${(value as number).toFixed(2)}%`]
+                    : [(value as number).toFixed(2)]
+                }
+              />
+              <Legend />
+              {lines.map((line) => (
+                <Line
+                  key={line.dataKey}
+                  type="monotone"
+                  dataKey={line.dataKey}
+                  stroke={line.stroke}
+                  name={line.name}
+                  dot={false}
+                  strokeWidth={2}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
         )}
       </CardContent>
     </Card>
