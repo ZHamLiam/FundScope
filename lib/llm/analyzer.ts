@@ -21,26 +21,24 @@ interface StreamOptions {
  * NOTE: init.headers is a Headers object (not a plain object),
  * so it does NOT spread with { ...headers }. We must convert it.
  */
-function glmFetchWithWebSearch(apiKey: string): typeof fetch {
+function glmFetchWithWebSearch(): typeof fetch {
   return async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
     const isChatCompletions = urlStr.includes('/chat/completions');
 
     if (isChatCompletions && init?.body) {
+      const bodyStr = typeof init.body === 'string' ? init.body : '';
+      if (!bodyStr) return fetch(url, init);
+
       try {
-        const bodyStr = typeof init.body === 'string' ? init.body : '';
         const body = JSON.parse(bodyStr);
 
         // Inject web_search tool — Zhipu API runs the search server-side
         // and injects results into the model's context automatically
         const webSearchTool = {
           type: 'web_search',
-          web_search: {
-            enable: true,
-          },
+          web_search: { enable: true },
         };
-
-        // Merge with any existing tools (don't override standard tools)
         const existingTools = body.tools || [];
         body.tools = [webSearchTool, ...existingTools];
 
@@ -79,14 +77,14 @@ export async function streamAnalysis(opts: StreamOptions) {
   }
 
   // Zhipu GLM models with web search enabled
-  if (model === 'glm-4.7-flash' || model === 'glm-4.7') {
+  if (model === 'glm-4-flash' || model === 'glm-4-plus') {
     const key = apiKey || process.env.GLM_API_KEY;
     if (!key) throw new Error('GLM API key is required. Please configure it in settings.');
     const glm = createOpenAICompatible({
       name: 'glm',
       apiKey: key,
       baseURL: 'https://open.bigmodel.cn/api/paas/v4/',
-      fetch: glmFetchWithWebSearch(key),
+      fetch: glmFetchWithWebSearch(),
     });
     return streamText({ model: glm(model), prompt });
   }

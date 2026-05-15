@@ -19,8 +19,8 @@ export const LLM_PROVIDERS: LLMProvider[] = [
     requiresApiKey: true,
     baseURL: 'https://open.bigmodel.cn/api/paas/v4/',
     models: [
-      { id: 'glm-4.7-flash', name: 'GLM-4.7 Flash', description: '快速轻量，高性价比' },
-      { id: 'glm-4.7', name: 'GLM-4.7', description: '旗舰模型，深度推理' },
+      { id: 'glm-4-flash', name: 'GLM-4 Flash', description: '免费轻量，适合日常分析' },
+      { id: 'glm-4-plus', name: 'GLM-4 Plus', description: '旗舰模型，深度推理' },
     ],
   },
   {

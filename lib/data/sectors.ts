@@ -6,6 +6,7 @@ const SINA_BASE = 'https://hq.sinajs.cn/list=';
 
 // ETF symbol → sector mapping
 const ETF_MAP: Record<string, { id: string; name: string; nameEn: string }> = {
+  // 原有板块
   sh512760: { id: 'semiconductor', name: '半导体', nameEn: 'Semiconductor' },
   sz159928: { id: 'consumer', name: '消费', nameEn: 'Consumer' },
   sh512010: { id: 'healthcare', name: '医药', nameEn: 'Healthcare' },
@@ -14,6 +15,19 @@ const ETF_MAP: Record<string, { id: string; name: string; nameEn: string }> = {
   sz159807: { id: 'tech', name: '科技', nameEn: 'Technology' },
   sh516110: { id: 'auto', name: '汽车', nameEn: 'Automobile' },
   sh512200: { id: 'realestate', name: '地产', nameEn: 'Real Estate' },
+  // 新增板块
+  sh512660: { id: 'military', name: '军工', nameEn: 'Military' },
+  sh512880: { id: 'securities', name: '证券', nameEn: 'Securities' },
+  sh512690: { id: 'liquor', name: '白酒', nameEn: 'Liquor' },
+  sz159819: { id: 'ai', name: '人工智能', nameEn: 'AI' },
+  sh512800: { id: 'bank', name: '银行', nameEn: 'Banking' },
+  sh515790: { id: 'solar', name: '光伏', nameEn: 'Solar' },
+  sh513050: { id: 'chinainternet', name: '中概互联', nameEn: 'China Internet' },
+  sz159996: { id: 'homeappliance', name: '家电', nameEn: 'Home Appliance' },
+  sh512980: { id: 'media', name: '传媒', nameEn: 'Media' },
+  sz159825: { id: 'agriculture', name: '农业', nameEn: 'Agriculture' },
+  sh515030: { id: 'nev', name: '新能源车', nameEn: 'NEV' },
+  sh512720: { id: 'computer', name: '计算机', nameEn: 'Computer' },
 };
 
 interface ETFRaw {
@@ -22,19 +36,23 @@ interface ETFRaw {
   price: number;
   change: number;
   changePercent: number;
+  volume: number; // 成交量(手)
 }
 
 function parseETFLine(line: string, sectorId: string): ETFRaw | null {
   const match = line.match(/"([^"]*)"/);
   if (!match) return null;
   const fields = match[1].split(',');
-  // fields: name, open, prev_close, current, high, low, ...
+  // Sina stock/ETF format:
+  //   0: name, 1: open, 2: prev_close, 3: current, 4: high, 5: low,
+  //   6: bid, 7: ask, 8: volume(手), 9: amount(万), ...
   const price = parseFloat(fields[3]);
   const prevClose = parseFloat(fields[2]);
   if (isNaN(price) || isNaN(prevClose) || prevClose === 0) return null;
 
   const change = price - prevClose;
   const changePercent = (change / prevClose) * 100;
+  const volume = parseFloat(fields[8]) || 0;
 
   return {
     sectorId,
@@ -42,6 +60,7 @@ function parseETFLine(line: string, sectorId: string): ETFRaw | null {
     price,
     change: Math.round(change * 10000) / 10000,
     changePercent: Math.round(changePercent * 100) / 100,
+    volume,
   };
 }
 
@@ -74,6 +93,7 @@ export async function fetchSectors(): Promise<Sector[]> {
           name: v.name,
           nameEn: v.nameEn,
           changePercent: parsed?.changePercent ?? 0,
+          volume: parsed?.volume ?? 0,
           fundCount: 0,
         };
       });
@@ -91,6 +111,7 @@ export async function fetchSectors(): Promise<Sector[]> {
     name: v.name,
     nameEn: v.nameEn,
     changePercent: 0,
+    volume: 0,
     fundCount: 0,
   }));
 }

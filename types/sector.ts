@@ -4,6 +4,7 @@ export interface Sector {
   nameEn: string;
   changePercent: number;
   fundCount: number;
+  volume: number;  // trading volume in lots (手)
 }
 
 export interface SectorFund {

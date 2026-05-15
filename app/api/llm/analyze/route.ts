@@ -21,7 +21,27 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await streamAnalysis({ model, context, language, apiKey });
-    return result.toTextStreamResponse();
+
+    // Use fullStream instead of textStream so error events are not silently dropped.
+    // Convert both text-delta and error events into plain text chunks.
+    const encoder = new TextEncoder();
+    const stream = result.fullStream
+      .pipeThrough(
+        new TransformStream({
+          transform(part: { type: string; text?: string; error?: unknown }, controller) {
+            if (part.type === 'text-delta' && part.text) {
+              controller.enqueue(encoder.encode(part.text));
+            } else if (part.type === 'error') {
+              const msg = part.error instanceof Error ? part.error.message : String(part.error);
+              controller.enqueue(encoder.encode(`\n[错误] ${msg}\n`));
+            }
+          },
+        })
+      );
+
+    return new Response(stream, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Analysis failed';
     console.error('LLM analysis error:', message);

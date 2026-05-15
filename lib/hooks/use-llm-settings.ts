@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { LLMUserSettings } from '@/types';
-import { DEFAULT_PROVIDER, DEFAULT_MODEL } from '@/lib/llm/providers';
+import { DEFAULT_PROVIDER, DEFAULT_MODEL, getProvider, getModelOption } from '@/lib/llm/providers';
 
 const STORAGE_KEY = 'fundscope-llm-settings';
 
@@ -12,16 +12,27 @@ const DEFAULTS: LLMUserSettings = {
   apiKey: '',
 };
 
+function isValidModel(provider: string, model: string): boolean {
+  const p = getProvider(provider);
+  if (!p) return false;
+  return !!getModelOption(provider, model);
+}
+
 function loadFromStorage(): LLMUserSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        provider: parsed.provider || DEFAULT_PROVIDER,
-        model: parsed.model || DEFAULT_MODEL,
-        apiKey: parsed.apiKey || '',
-      };
+      const provider = parsed.provider || DEFAULT_PROVIDER;
+      const model = parsed.model || DEFAULT_MODEL;
+      const apiKey = parsed.apiKey || '';
+      // Validate provider and model exist — stale model IDs from previous versions
+      // should fall back to defaults rather than causing API errors.
+      // Preserve API key so users don't lose it when provider/model names change.
+      if (isValidModel(provider, model)) {
+        return { provider, model, apiKey };
+      }
+      return { ...DEFAULTS, apiKey };
     }
   } catch { /* corrupted data, use defaults */ }
   return DEFAULTS;

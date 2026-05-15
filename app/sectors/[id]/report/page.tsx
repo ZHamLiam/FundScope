@@ -9,6 +9,18 @@ const SECTOR_NAMES: Record<string, string> = {
   semiconductor: '半导体',
   realestate: '地产',
   auto: '汽车',
+  military: '军工',
+  securities: '证券',
+  liquor: '白酒',
+  ai: '人工智能',
+  bank: '银行',
+  solar: '光伏',
+  chinainternet: '中概互联',
+  homeappliance: '家电',
+  media: '传媒',
+  agriculture: '农业',
+  nev: '新能源车',
+  computer: '计算机',
 };
 
 export default async function ReportPage({

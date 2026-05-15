@@ -31,7 +31,7 @@ export function AnalysisReport({ sectorId, sectorName }: Props) {
     stop,
   } = useCompletion({
     api: '/api/llm/analyze',
-    streamProtocol: 'text', // API returns text/plain, not SSE
+    streamProtocol: 'text',
     onError: (err) => {
       console.error('LLM completion error:', err);
     },

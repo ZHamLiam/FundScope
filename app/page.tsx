@@ -17,6 +17,11 @@ export default async function HomePage() {
     fetchSectors().catch(() => [] as Sector[]),
   ]);
 
+  // Top 10 sectors by trading volume for hot section
+  const hotSectors = [...sectors]
+    .sort((a, b) => b.volume - a.volume)
+    .slice(0, 10);
+
   const cnFailed = cnIndices.length === 0;
   const usFailed = usIndices.length === 0;
 
@@ -114,10 +119,17 @@ export default async function HomePage() {
       {/* Hot sectors + News placeholder */}
       <div className="grid md:grid-cols-2 gap-6">
         <Card>
-          <CardHeader><CardTitle>🔥 热门板块</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <span>🔥 热门板块</span>
+              <Link href="/sectors" className="text-xs font-normal text-muted-foreground hover:text-primary">
+                查看全部 &rarr;
+              </Link>
+            </CardTitle>
+          </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {sectors.map((s) => (
-              <Link key={s.id} href="/sectors">
+            {hotSectors.map((s) => (
+              <Link key={s.id} href={`/sectors?selected=${s.id}`}>
                 <Badge
                   variant="secondary"
                   className="text-sm px-3 py-1 cursor-pointer hover:bg-primary/20"
@@ -129,6 +141,9 @@ export default async function HomePage() {
                 </Badge>
               </Link>
             ))}
+            {hotSectors.length === 0 && (
+              <p className="text-sm text-muted-foreground">板块数据加载中...</p>
+            )}
           </CardContent>
         </Card>
         <Card>
