@@ -1,7 +1,10 @@
 import * as iconv from 'iconv-lite';
 import type { MarketIndex, HistoricalDataPoint } from '@/types';
+import { sinaLimiter } from '@/lib/rate-limiter';
 
 const SINA_BASE = 'https://hq.sinajs.cn/list=';
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 2000;
 
 const CN_SYMBOLS: Record<string, string> = {
   '000001.SS': 'sh000001',
@@ -17,12 +20,28 @@ const US_SYMBOLS: Record<string, string> = {
 
 async function fetchSina(sinaSymbols: string[]): Promise<string[]> {
   const url = SINA_BASE + sinaSymbols.join(',');
-  const res = await fetch(url, {
-    headers: { Referer: 'https://finance.sina.com.cn' },
-  });
-  const buf = await res.arrayBuffer();
-  const text = iconv.decode(Buffer.from(buf), 'gb2312');
-  return text.split('\n').filter((line) => line.trim());
+
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      await sinaLimiter.acquire();
+      const res = await fetch(url, {
+        headers: { Referer: 'https://finance.sina.com.cn' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      }
+      const buf = await res.arrayBuffer();
+      const text = iconv.decode(Buffer.from(buf), 'gb2312');
+      return text.split('\n').filter((line) => line.trim());
+    } catch (err) {
+      lastError = err as Error;
+      if (attempt < MAX_RETRIES - 1) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      }
+    }
+  }
+  throw lastError ?? new Error('Failed to fetch from Sina Finance');
 }
 
 function parseCNIndex(line: string, symbol: string): MarketIndex {
