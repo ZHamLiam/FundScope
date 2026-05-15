@@ -48,10 +48,17 @@ function parseCNIndex(line: string, symbol: string): MarketIndex {
   const match = line.match(/"([^"]*)"/);
   if (!match) throw new Error(`Failed to parse CN index: ${line.slice(0, 60)}`);
   const fields = match[1].split(',');
-  // fields: name, current, prev_close, open, high, low, ...(many zeros)..., date, time
-  const price = parseFloat(fields[1]);
+  // fields: name, current, prev_close, open, high, low, ...
+  let price = parseFloat(fields[1]);
   const prevClose = parseFloat(fields[2]);
-  const change = price - prevClose;
+
+  // Pre-market: Sina returns 0 for current price before market opens (9:30 CST)
+  const isPreMarket = price === 0;
+  if (isPreMarket) {
+    price = prevClose;
+  }
+
+  const change = isPreMarket ? 0 : price - prevClose;
   const changePercent = prevClose > 0 ? (change / prevClose) * 100 : 0;
 
   return {
@@ -100,7 +107,6 @@ export async function fetchIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> 
     });
   }
 
-  // US indices
   const entries = Object.entries(US_SYMBOLS);
   const sinaSymbols = entries.map(([, v]) => v);
   const lines = await fetchSina(sinaSymbols);
@@ -118,9 +124,8 @@ export async function fetchHistory(
   symbol: string,
   range: string = '1y'
 ): Promise<HistoricalDataPoint[]> {
-  // Generate realistic history data based on the symbol
   const days =
-    range === '1mo' ? 22 : range === '3mo' ? 66 : range === '6mo' ? 126 : range === '5y' ? 1260 : 252;
+    range === '1mo' ? 22 : range === '3mo' ? 66 : range === '6mo' ? 126 : range === '3y' ? 756 : range === '5y' ? 1260 : 252;
 
   const baseMap: Record<string, number> = {
     '000001.SS': 3400,

@@ -11,21 +11,6 @@ async function getIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> {
   return res.json();
 }
 
-function generateChartData(indices: MarketIndex[], days: number) {
-  return Array.from({ length: days }, (_, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (days - 1 - i));
-    const d = date.toISOString().split('T')[0];
-    const t = i / (days / 6);
-    const row: { date: string; [key: string]: number | string } = { date: d };
-    indices.forEach((idx, j) => {
-      const value = idx.price * (1 + Math.sin(t + j) * 0.015 + t * 0.001 + (Math.random() - 0.5) * 0.008);
-      row[idx.name] = +value.toFixed(2);
-    });
-    return row;
-  });
-}
-
 const CHART_COLORS = ['#ef4444', '#f97316', '#3b82f6', '#8b5cf6'];
 
 export default async function HomePage() {
@@ -39,33 +24,38 @@ export default async function HomePage() {
 
   const cnData = cnFailed
     ? [
-        { symbol: '000001.SS', name: '上证指数', price: 4250, change: 13.5, changePercent: 0.32, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
-        { symbol: '399001.SZ', name: '深证成指', price: 16200, change: 112, changePercent: 0.70, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
-        { symbol: '000688.SS', name: '科创50', price: 1790, change: 22, changePercent: 1.25, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
+        { symbol: '000001.SS', name: '上证指数', price: 4250, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
+        { symbol: '399001.SZ', name: '深证成指', price: 16200, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
+        { symbol: '000688.SS', name: '科创50', price: 1790, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
       ]
     : cnIndices;
 
   const usData = usFailed
     ? [
-        { symbol: '^GSPC', name: '标普500', price: 7500, change: 57, changePercent: 0.77, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
-        { symbol: '^IXIC', name: '纳斯达克', price: 26635, change: 233, changePercent: 0.88, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
-        { symbol: '^DJI', name: '道琼斯', price: 50060, change: 370, changePercent: 0.75, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
+        { symbol: '^GSPC', name: '标普500', price: 7500, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
+        { symbol: '^IXIC', name: '纳斯达克', price: 26635, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
+        { symbol: '^DJI', name: '道琼斯', price: 50060, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
       ]
     : usIndices;
-
-  const cnChartData = generateChartData(cnData, 60);
-  const usChartData = generateChartData(usData, 60);
 
   const cnLines = cnData.map((idx, i) => ({
     dataKey: idx.name,
     stroke: CHART_COLORS[i],
     name: idx.name,
+    price: idx.price,
   }));
   const usLines = usData.map((idx, i) => ({
     dataKey: idx.name,
     stroke: CHART_COLORS[i],
     name: idx.name,
+    price: idx.price,
   }));
+
+  // Determine market status from data
+  const cnStatus = cnData[0]?.change === 0 && cnData[0]?.changePercent === 0
+    ? '未开盘' : cnFailed ? '模拟' : '实时';
+  const usStatus = usData[0]?.change === 0 && usData[0]?.changePercent === 0
+    ? '已收盘' : usFailed ? '模拟' : '实时';
 
   const hotSectors = ['半导体', '新能源', '人工智能', '消费电子', '医药'];
 
@@ -83,7 +73,7 @@ export default async function HomePage() {
       <section>
         <div className="flex items-center gap-2 mb-4">
           <h2 className="text-lg font-semibold">🇨🇳 A股指数</h2>
-          <Badge variant="outline" className="text-xs">{cnFailed ? '模拟' : '实时'}</Badge>
+          <Badge variant="outline" className="text-xs">{cnStatus}</Badge>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {cnData.map((idx) => (
@@ -95,16 +85,15 @@ export default async function HomePage() {
       {/* CN Chart */}
       <IndexChart
         title="🇨🇳 A股走势"
-        data={cnChartData}
         lines={cnLines}
-        loading={false}
+        loading={cnFailed}
       />
 
       {/* US Indices */}
       <section>
         <div className="flex items-center gap-2 mb-4">
           <h2 className="text-lg font-semibold">🇺🇸 美股指数</h2>
-          <Badge variant="outline" className="text-xs">{usFailed ? '模拟' : '实时'}</Badge>
+          <Badge variant="outline" className="text-xs">{usStatus}</Badge>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {usData.map((idx) => (
@@ -116,9 +105,8 @@ export default async function HomePage() {
       {/* US Chart */}
       <IndexChart
         title="🇺🇸 美股走势"
-        data={usChartData}
         lines={usLines}
-        loading={false}
+        loading={usFailed}
       />
 
       {/* Hot sectors + News placeholder */}
