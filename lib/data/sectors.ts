@@ -45,40 +45,54 @@ function parseETFLine(line: string, sectorId: string): ETFRaw | null {
   };
 }
 
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 2000;
+
 export async function fetchSectors(): Promise<Sector[]> {
   const entries = Object.entries(ETF_MAP);
   const symbols = entries.map(([sym]) => sym);
   const url = SINA_BASE + symbols.join(',');
 
-  await sinaLimiter.acquire();
-  const res = await fetch(url, {
-    headers: { Referer: 'https://finance.sina.com.cn' },
-  });
-  if (!res.ok) {
-    // Return sectors with zero data on failure
-    return entries.map(([, v]) => ({
-      id: v.id,
-      name: v.name,
-      nameEn: v.nameEn,
-      changePercent: 0,
-      fundCount: 0,
-    }));
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      await sinaLimiter.acquire();
+      const res = await fetch(url, {
+        headers: { Referer: 'https://finance.sina.com.cn' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      }
+      const buf = await res.arrayBuffer();
+      const text = iconv.decode(Buffer.from(buf), 'gb2312');
+      const lines = text.split('\n').filter((l) => l.trim());
+
+      return entries.map(([, v], i) => {
+        const parsed = i < lines.length ? parseETFLine(lines[i], v.id) : null;
+        return {
+          id: v.id,
+          name: v.name,
+          nameEn: v.nameEn,
+          changePercent: parsed?.changePercent ?? 0,
+          fundCount: 0,
+        };
+      });
+    } catch (err) {
+      lastError = err as Error;
+      if (attempt < MAX_RETRIES - 1) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      }
+    }
   }
 
-  const buf = await res.arrayBuffer();
-  const text = iconv.decode(Buffer.from(buf), 'gb2312');
-  const lines = text.split('\n').filter((l) => l.trim());
-
-  return entries.map(([, v], i) => {
-    const parsed = i < lines.length ? parseETFLine(lines[i], v.id) : null;
-    return {
-      id: v.id,
-      name: v.name,
-      nameEn: v.nameEn,
-      changePercent: parsed?.changePercent ?? 0,
-      fundCount: 0,
-    };
-  });
+  console.warn('Sina Finance sectors unavailable:', lastError?.message);
+  return entries.map(([, v]) => ({
+    id: v.id,
+    name: v.name,
+    nameEn: v.nameEn,
+    changePercent: 0,
+    fundCount: 0,
+  }));
 }
 
 /**
@@ -97,24 +111,39 @@ export async function fetchSectorETF(sectorId: string): Promise<{
   const [sinaSymbol, sectorInfo] = entry;
   const url = SINA_BASE + sinaSymbol;
 
-  await sinaLimiter.acquire();
-  const res = await fetch(url, {
-    headers: { Referer: 'https://finance.sina.com.cn' },
-  });
-  if (!res.ok) return null;
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      await sinaLimiter.acquire();
+      const res = await fetch(url, {
+        headers: { Referer: 'https://finance.sina.com.cn' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      }
 
-  const buf = await res.arrayBuffer();
-  const text = iconv.decode(Buffer.from(buf), 'gb2312');
-  const lines = text.split('\n').filter((l) => l.trim());
-  if (lines.length === 0) return null;
+      const buf = await res.arrayBuffer();
+      const text = iconv.decode(Buffer.from(buf), 'gb2312');
+      const lines = text.split('\n').filter((l) => l.trim());
+      if (lines.length === 0) throw new Error('Empty response');
 
-  const parsed = parseETFLine(lines[0], sectorId);
-  if (!parsed) return null;
+      const parsed = parseETFLine(lines[0], sectorId);
+      if (!parsed) throw new Error('Failed to parse ETF data');
 
-  return {
-    symbol: sinaSymbol,
-    name: sectorInfo.name,
-    price: parsed.price,
-    changePercent: parsed.changePercent,
-  };
+      return {
+        symbol: sinaSymbol,
+        name: sectorInfo.name,
+        price: parsed.price,
+        changePercent: parsed.changePercent,
+      };
+    } catch (err) {
+      lastError = err as Error;
+      if (attempt < MAX_RETRIES - 1) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      }
+    }
+  }
+
+  console.warn(`Sina Finance ETF ${sectorId} unavailable:`, lastError?.message);
+  return null;
 }

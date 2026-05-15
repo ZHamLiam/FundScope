@@ -4,25 +4,17 @@ import { IndexChart } from '@/components/charts/index-chart';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { fetchSectors } from '@/lib/data/sectors';
-import { fetchIndices } from '@/lib/data';
+import { getCachedIndices } from '@/lib/data';
 import type { MarketIndex, Sector } from '@/types';
-
-async function getIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> {
-  try {
-    return await fetchIndices(region);
-  } catch (error) {
-    console.warn(`Failed to fetch ${region} indices:`, (error as Error).message);
-    return [];
-  }
-}
 
 const CHART_COLORS = ['#ef4444', '#f97316', '#3b82f6', '#8b5cf6'];
 
 export default async function HomePage() {
+  // All data fetches share the same cache layer — no duplicate Sina calls
   const [cnIndices, usIndices, sectors] = await Promise.all([
-    getIndices('cn'),
-    getIndices('us'),
-    fetchSectors(),
+    getCachedIndices('cn').catch(() => [] as MarketIndex[]),
+    getCachedIndices('us').catch(() => [] as MarketIndex[]),
+    fetchSectors().catch(() => [] as Sector[]),
   ]);
 
   const cnFailed = cnIndices.length === 0;
@@ -30,17 +22,17 @@ export default async function HomePage() {
 
   const cnData = cnFailed
     ? [
-        { symbol: '000001.SS', name: '上证指数', price: 4250, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
-        { symbol: '399001.SZ', name: '深证成指', price: 16200, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
-        { symbol: '000688.SS', name: '科创50', price: 1790, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: '' },
+        { symbol: '000001.SS', name: '上证指数', price: 3470, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
+        { symbol: '399001.SZ', name: '深证成指', price: 11300, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
+        { symbol: '000688.SS', name: '科创50', price: 1050, change: 0, changePercent: 0, currency: 'CNY', region: 'cn' as const, updatedAt: new Date().toISOString() },
       ]
     : cnIndices;
 
   const usData = usFailed
     ? [
-        { symbol: '^GSPC', name: '标普500', price: 7500, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
-        { symbol: '^IXIC', name: '纳斯达克', price: 26635, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
-        { symbol: '^DJI', name: '道琼斯', price: 50060, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: '' },
+        { symbol: '^GSPC', name: '标普500', price: 5250, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
+        { symbol: '^IXIC', name: '纳斯达克', price: 16800, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
+        { symbol: '^DJI', name: '道琼斯', price: 39200, change: 0, changePercent: 0, currency: 'USD', region: 'us' as const, updatedAt: new Date().toISOString() },
       ]
     : usIndices;
 
@@ -90,8 +82,11 @@ export default async function HomePage() {
       <IndexChart
         title="🇨🇳 A股走势"
         lines={cnLines}
-        loading={cnFailed}
+        loading={false}
       />
+      {cnFailed && (
+        <p className="text-xs text-muted-foreground text-center -mt-6">⚠ 实时数据暂不可用，显示模拟走势</p>
+      )}
 
       {/* US Indices */}
       <section>
@@ -110,8 +105,11 @@ export default async function HomePage() {
       <IndexChart
         title="🇺🇸 美股走势"
         lines={usLines}
-        loading={usFailed}
+        loading={false}
       />
+      {usFailed && (
+        <p className="text-xs text-muted-foreground text-center -mt-6">⚠ 实时数据暂不可用，显示模拟走势</p>
+      )}
 
       {/* Hot sectors + News placeholder */}
       <div className="grid md:grid-cols-2 gap-6">

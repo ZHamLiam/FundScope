@@ -1,6 +1,7 @@
 import * as iconv from 'iconv-lite';
 import type { MarketIndex, HistoricalDataPoint } from '@/types';
 import { sinaLimiter } from '@/lib/rate-limiter';
+import { cache } from '@/lib/cache';
 
 const SINA_BASE = 'https://hq.sinajs.cn/list=';
 const MAX_RETRIES = 3;
@@ -118,6 +119,18 @@ export async function fetchIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> 
       throw new Error(`Failed to parse data for ${symbol}`);
     }
   });
+}
+
+const INDICES_CACHE_TTL = 60; // 60s — same as API route cache
+
+/**
+ * Cached fetch for market indices — all consumers (homepage, API routes, sector chart)
+ * share the same cache key, avoiding redundant Sina API calls and stale data.
+ */
+export async function getCachedIndices(region: 'cn' | 'us'): Promise<MarketIndex[]> {
+  return cache.getOrFetch(`market-index-${region}`, INDICES_CACHE_TTL, () =>
+    fetchIndices(region)
+  );
 }
 
 // Deterministic pseudo-random (mulberry32)

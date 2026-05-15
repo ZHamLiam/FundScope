@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchSectorETF } from '@/lib/data/sectors';
-import { fetchIndices } from '@/lib/data/yahoo';
-import { cache } from '@/lib/cache';
+import { getCachedIndices } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +12,7 @@ export async function GET(
 
   const [etf, cnIndices] = await Promise.all([
     fetchSectorETF(id),
-    cache.getOrFetch('indices-cn', 120, () => fetchIndices('cn')),
+    getCachedIndices('cn'),
   ]);
 
   if (!etf) {
