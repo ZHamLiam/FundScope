@@ -46,6 +46,7 @@ export function AnalysisReport({ sectorId, sectorName }: Props) {
                 <SelectItem value="gpt-4o">GPT-4o</SelectItem>
                 <SelectItem value="claude-sonnet-4-6">Claude Sonnet 4.6</SelectItem>
                 <SelectItem value="claude-opus-4-7">Claude Opus 4.7</SelectItem>
+                <SelectItem value="deepseek-chat">DeepSeek Chat</SelectItem>
               </SelectContent>
             </Select>
             <Button onClick={handleGenerate} size="lg">
@@ -69,6 +70,7 @@ export function AnalysisReport({ sectorId, sectorName }: Props) {
             <SelectItem value="gpt-4o">GPT-4o</SelectItem>
             <SelectItem value="claude-sonnet-4-6">Claude Sonnet 4.6</SelectItem>
             <SelectItem value="claude-opus-4-7">Claude Opus 4.7</SelectItem>
+            <SelectItem value="deepseek-chat">DeepSeek Chat</SelectItem>
           </SelectContent>
         </Select>
       </CardHeader>

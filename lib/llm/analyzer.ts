@@ -13,17 +13,19 @@ export async function streamAnalysis(
 
   if (model === 'gpt-4o') {
     const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    return streamText({
-      model: openai('gpt-4o'),
-      prompt,
+    return streamText({ model: openai('gpt-4o'), prompt });
+  }
+
+  if (model === 'deepseek-chat') {
+    const deepseek = createOpenAI({
+      apiKey: process.env.DEEPSEEK_API_KEY,
+      baseURL: 'https://api.deepseek.com',
     });
+    return streamText({ model: deepseek('deepseek-chat'), prompt });
   }
 
   // claude-sonnet-4-6 or claude-opus-4-7
   const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const modelId = model === 'claude-opus-4-7' ? 'claude-opus-4-7' : 'claude-sonnet-4-6';
-  return streamText({
-    model: anthropic(modelId),
-    prompt,
-  });
+  return streamText({ model: anthropic(modelId), prompt });
 }

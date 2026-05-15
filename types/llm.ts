@@ -1,7 +1,7 @@
 import type { MarketIndex } from './market';
 import type { Sector } from './sector';
 
-export type LLMModel = 'gpt-4o' | 'claude-sonnet-4-6' | 'claude-opus-4-7';
+export type LLMModel = 'gpt-4o' | 'claude-sonnet-4-6' | 'claude-opus-4-7' | 'deepseek-chat';
 
 export interface AnalyzeRequest {
   sector: string;
